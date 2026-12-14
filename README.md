@@ -20,7 +20,3 @@ The reobfuscated mod JARs are written to `build/dist/`:
 
 - `vintagium-mc1.12.2-2.2.52.jar`
 - `oculus-mc1.12.2-2.2.52.jar`
-
-## License
-
-Licensed under the [GNU Lesser General Public License v3.0](LICENSE) (see module `LICENSE` files for upstream Sodium/Vintagium and Iris/Oculus licensing notices).
