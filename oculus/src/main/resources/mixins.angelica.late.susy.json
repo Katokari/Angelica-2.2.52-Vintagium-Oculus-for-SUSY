@@ -1,0 +1,17 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.gtnewhorizons.angelica.mixins.late.susy",
+  "plugin": "com.gtnewhorizons.angelica.mixins.late.susy.AngelicaSusyLateMixinPlugin",
+  "compatibilityLevel": "JAVA_8",
+  "refmap": "oculus.mixins.refmap.json",
+  "client": [
+    "MixinGregTechBloomEffectUtil",
+    "MixinGregTechShaders",
+    "MixinModelLoaderCTM",
+    "MixinSussyOptiFineHelper"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

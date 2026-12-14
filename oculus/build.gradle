@@ -1,0 +1,162 @@
+plugins {
+    id "java-library"
+    id "com.github.johnrengelman.shadow"
+    id "com.gtnewhorizons.retrofuturagradle"
+}
+
+evaluationDependsOn(":vintagium")
+evaluationDependsOn(":glsl-relocated")
+
+archivesBaseName = "oculus-mc${project.minecraft_version}-${project.angelica_version}"
+
+java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(8))
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.forkOptions.memoryMaximumSize = "2g"
+}
+
+minecraft {
+    mcVersion.set(project.minecraft_version)
+    username.set("Developer")
+
+    mcpMappingChannel.set(project.mappings_channel)
+    mcpMappingVersion.set(project.mappings_version)
+
+    injectedTags.put("MOD_VERSION", project.angelica_version)
+    injectedTags.put("MOD_NAME", "Angelica / Oculus")
+    groupsToExcludeFromAutoReobfMapping.add("curse.maven")
+}
+
+tasks.injectTags.outputClassName.set("net.coderbot.Tags")
+
+tasks.deobfuscateMergedJarToSrg.configure {
+    accessTransformerFiles.from("src/main/resources/META-INF/oculus_at.cfg")
+}
+
+repositories {
+    maven {
+        name = "GTNH Maven"
+        url = "https://nexus.gtnewhorizons.com/repository/public/"
+    }
+    maven { url = "https://maven.cleanroommc.com" }
+    maven {
+        name = "SpongePowered Maven"
+        url = "https://repo.spongepowered.org/maven"
+    }
+    maven {
+        url = "https://www.cursemaven.com"
+        content {
+            includeGroup "curse.maven"
+        }
+    }
+    mavenCentral()
+}
+
+configurations {
+    shade
+    implementation.extendsFrom(shade)
+}
+
+dependencies {
+    def mixinBooter = modUtils.enableMixins("zone.rong:mixinbooter:11.17", "oculus.mixins.refmap.json")
+    api(mixinBooter) {
+        transitive = false
+    }
+    compileOnly("com.cleanroommc:cleanmix:0.7.2")
+    compileOnly("com.cleanroommc:mixinextras-common:0.5.5")
+
+    compileOnly("org.projectlombok:lombok:1.18.32")
+    annotationProcessor("org.projectlombok:lombok:1.18.32")
+
+    annotationProcessor("org.ow2.asm:asm-debug-all:5.2")
+    annotationProcessor("com.google.guava:guava:32.1.2-jre")
+    annotationProcessor("com.google.code.gson:gson:2.8.9")
+    annotationProcessor(mixinBooter) {
+        transitive = false
+    }
+    annotationProcessor("com.cleanroommc:cleanmix:0.7.2")
+    annotationProcessor("com.cleanroommc:mixinextras-common:0.5.5")
+
+    implementation("org.jetbrains:annotations:24.1.0")
+
+    // Depend directly on our freshly compiled unobfuscated :vintagium dev jar
+    compileOnly(project(path: ":vintagium", configuration: "devJar")) { transitive = false }
+
+    // Compile-only mod dependencies for Angelica 1.12.2 compatibility mixins & dynamic lights
+    def localModsDir = project.findProperty("susy_mods_dir")
+    if (localModsDir) {
+        compileOnly(files(
+            "${localModsDir}/gregtech-1.12.2-2.8.10-beta.jar",
+            "${localModsDir}/SussyPatches-1.11.11.jar",
+            "${localModsDir}/Bubbles-2.4.10.jar",
+            "${localModsDir}/CTM-MC1.12.2-1.0.2.31.jar"
+        ))
+    } else {
+        compileOnly("curse.maven:gregtech-ce-unofficial-557242:5519022")
+        compileOnly("curse.maven:sussypatches-1319894:9157830")
+        compileOnly("curse.maven:bubbles-995393:7736064")
+        compileOnly("curse.maven:ctm-267602:2915363")
+    }
+
+    // GLSL transformer & JCPP shaded into jar
+    shade(project(path: ":glsl-relocated", configuration: "bundledJar")) { transitive = false }
+    shade("org.anarres:jcpp:1.4.14") { transitive = false }
+    shade("org.slf4j:slf4j-api:1.7.36") { transitive = false }
+    shade("org.apache.commons:commons-collections4:4.4") { transitive = false }
+}
+
+tasks.named("compileJava").configure {
+    dependsOn(":vintagium:jar")
+}
+
+processResources {
+    inputs.property("version", project.angelica_version)
+    filesMatching("mcmod.info") { fcd ->
+        fcd.expand(
+            'mod_id': 'oculus',
+            'mod_name': 'Oculus (Angelica Shaders)',
+            'mod_version': project.angelica_version,
+            'mod_description': 'Angelica 2.2.52 1.12.2 Port: Iris/Oculus Shader Pipeline + Angelica Dynamic Lights, Zoom, HUD Caching, FPS Reducer, and Menu Blur for Supersymmetry.',
+            'minecraft_version': project.minecraft_version
+        )
+    }
+}
+
+shadowJar {
+    configurations = [project.configurations.shade]
+    archiveClassifier.set('shadow')
+
+    relocate 'org.anarres.cpp', 'oculus.org.anarres.cpp'
+    relocate 'org.slf4j', 'oculus.org.slf4j'
+    relocate 'org.apache.commons.collections4', 'oculus.org.apache.commons.collections4'
+    relocate 'io.github.douira', 'oculus.io.github.douira'
+    relocate 'org.antlr', 'oculus.org.antlr'
+
+    from jar.archiveFile
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+    manifest {
+        attributes(
+            'FMLCorePlugin': 'net.coderbot.iris.OculusMixinTweaker',
+            'FMLCorePluginContainsFMLMod': 'true',
+            'ForceLoadAsMod': 'true',
+            'FMLAT': 'oculus_at.cfg'
+        )
+    }
+}
+
+shadowJar.dependsOn jar
+
+tasks.named('reobfJar').configure {
+    inputJar.set(shadowJar.archiveFile)
+    dependsOn(shadowJar)
+}
+
+tasks.named('assemble').configure {
+    dependsOn('reobfJar')
+}

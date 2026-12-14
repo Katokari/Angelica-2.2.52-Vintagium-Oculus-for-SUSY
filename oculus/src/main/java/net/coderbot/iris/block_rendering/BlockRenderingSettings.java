@@ -1,0 +1,171 @@
+package net.coderbot.iris.block_rendering;
+
+import it.unimi.dsi.fastutil.objects.Object2IntFunction;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import net.coderbot.iris.shaderpack.materialmap.BlockRenderType;
+import net.coderbot.iris.shaderpack.materialmap.NamespacedId;
+import net.minecraft.block.Block;
+import net.minecraft.block.state.IBlockState;
+import net.minecraftforge.registries.IRegistryDelegate;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Map;
+
+
+public class BlockRenderingSettings {
+    public static final BlockRenderingSettings INSTANCE = new BlockRenderingSettings();
+
+    private boolean reloadRequired;
+    private Object2IntMap<IBlockState> blockStateIds;
+    private Map<IRegistryDelegate<Block>, BlockRenderType> blockTypeIds;
+    private Object2IntFunction<NamespacedId> entityIds;
+    private float ambientOcclusionLevel;
+    private boolean disableDirectionalShading;
+    private boolean useSeparateAo;
+    private boolean useExtendedVertexFormat;
+    private boolean complementaryVoxelIds;
+
+    public BlockRenderingSettings() {
+        reloadRequired = false;
+        blockStateIds = null;
+        blockTypeIds = null;
+        ambientOcclusionLevel = 1.0F;
+        disableDirectionalShading = false;
+        useSeparateAo = false;
+        useExtendedVertexFormat = false;
+        complementaryVoxelIds = false;
+    }
+
+    public boolean hasComplementaryVoxelIds() {
+        return complementaryVoxelIds;
+    }
+
+    public void setComplementaryVoxelIds(boolean complementaryVoxelIds) {
+        if (this.complementaryVoxelIds != complementaryVoxelIds) {
+            this.complementaryVoxelIds = complementaryVoxelIds;
+            this.reloadRequired = true;
+        }
+    }
+
+    public boolean isReloadRequired() {
+        return reloadRequired;
+    }
+
+    public void clearReloadRequired() {
+        reloadRequired = false;
+    }
+
+    @Nullable
+    public Object2IntMap<IBlockState> getBlockStateIds() {
+        return blockStateIds;
+    }
+
+    public void setBlockStateIds(Object2IntMap<IBlockState> blockStateIds) {
+        if (java.util.Objects.equals(this.blockStateIds, blockStateIds)) {
+            return;
+        }
+
+        this.reloadRequired = true;
+        this.blockStateIds = blockStateIds;
+    }
+
+    @Nullable
+    public Map<IRegistryDelegate<Block>, BlockRenderType> getBlockTypeIds() {
+        return blockTypeIds;
+    }
+
+    @Nullable
+    public net.minecraft.util.BlockRenderLayer getBlockRenderLayerOverride(Block block) {
+        if (blockTypeIds == null || block == null || block.delegate == null) {
+            return null;
+        }
+        BlockRenderType type = blockTypeIds.get(block.delegate);
+        if (type == null) {
+            return null;
+        }
+        switch (type) {
+            case SOLID:
+                return net.minecraft.util.BlockRenderLayer.SOLID;
+            case CUTOUT:
+                return net.minecraft.util.BlockRenderLayer.CUTOUT;
+            case CUTOUT_MIPPED:
+                return net.minecraft.util.BlockRenderLayer.CUTOUT_MIPPED;
+            case TRANSLUCENT:
+                return net.minecraft.util.BlockRenderLayer.TRANSLUCENT;
+            default:
+                return null;
+        }
+    }
+
+    public void setBlockTypeIds(Map<IRegistryDelegate<Block>, BlockRenderType> blockTypeIds) {
+        if (java.util.Objects.equals(this.blockTypeIds, blockTypeIds)) {
+            return;
+        }
+
+        this.reloadRequired = true;
+        this.blockTypeIds = blockTypeIds;
+    }
+
+    // TODO (coderbot): This doesn't belong here. But I couldn't think of a nicer place to put it.
+    @Nullable
+    public Object2IntFunction<NamespacedId> getEntityIds() {
+        return entityIds;
+    }
+
+    public void setEntityIds(Object2IntFunction<NamespacedId> entityIds) {
+        // note: no reload needed, entities are rebuilt every frame.
+        this.entityIds = entityIds;
+    }
+
+    public float getAmbientOcclusionLevel() {
+        return ambientOcclusionLevel;
+    }
+
+    public void setAmbientOcclusionLevel(float ambientOcclusionLevel) {
+        if (ambientOcclusionLevel == this.ambientOcclusionLevel) {
+            return;
+        }
+
+        this.reloadRequired = true;
+        this.ambientOcclusionLevel = ambientOcclusionLevel;
+    }
+
+    public boolean shouldDisableDirectionalShading() {
+        return disableDirectionalShading;
+    }
+
+    public void setDisableDirectionalShading(boolean disableDirectionalShading) {
+        if (disableDirectionalShading == this.disableDirectionalShading) {
+            return;
+        }
+
+        this.reloadRequired = true;
+        this.disableDirectionalShading = disableDirectionalShading;
+    }
+
+    public boolean shouldUseSeparateAo() {
+        return useSeparateAo;
+    }
+
+    public void setUseSeparateAo(boolean useSeparateAo) {
+        if (useSeparateAo == this.useSeparateAo) {
+            return;
+        }
+
+        this.reloadRequired = true;
+        this.useSeparateAo = useSeparateAo;
+    }
+
+    public boolean shouldUseExtendedVertexFormat() {
+        return useExtendedVertexFormat;
+    }
+
+    public void setUseExtendedVertexFormat(boolean useExtendedVertexFormat) {
+        if (useExtendedVertexFormat == this.useExtendedVertexFormat) {
+            return;
+        }
+
+        this.reloadRequired = true;
+        this.useExtendedVertexFormat = useExtendedVertexFormat;
+    }
+}

@@ -1,0 +1,128 @@
+plugins {
+    id "java-library"
+    id "com.gtnewhorizons.retrofuturagradle"
+}
+
+archivesBaseName = "vintagium-mc${project.minecraft_version}-${project.angelica_version}"
+
+java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(8))
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.forkOptions.memoryMaximumSize = "2g"
+}
+
+minecraft {
+    mcVersion.set(project.minecraft_version)
+    username.set("Developer")
+
+    mcpMappingChannel.set(project.mappings_channel)
+    mcpMappingVersion.set(project.mappings_version)
+
+    injectedTags.put("MOD_VERSION", project.angelica_version)
+    injectedTags.put("MOD_NAME", "Vintagium (Angelica Terrain)")
+    groupsToExcludeFromAutoReobfMapping.add("curse.maven")
+}
+
+tasks.injectTags.outputClassName.set("me.jellysquid.mods.sodium.Tags")
+
+tasks.deobfuscateMergedJarToSrg.configure {
+    accessTransformerFiles.from("src/main/resources/META-INF/vintagium_at.cfg")
+}
+
+repositories {
+    maven {
+        name = "GTNH Maven"
+        url = "https://nexus.gtnewhorizons.com/repository/public/"
+    }
+    maven { url = "https://maven.cleanroommc.com" }
+    maven {
+        name = "SpongePowered Maven"
+        url = "https://repo.spongepowered.org/maven"
+    }
+    maven {
+        url = "https://www.cursemaven.com"
+        content {
+            includeGroup "curse.maven"
+        }
+    }
+    mavenCentral()
+}
+
+dependencies {
+    def mixinBooter = modUtils.enableMixins("zone.rong:mixinbooter:11.17", "vintagium.mixins.refmap.json")
+    api(mixinBooter) {
+        transitive = false
+    }
+    compileOnly("com.cleanroommc:cleanmix:0.7.2")
+    compileOnly("com.cleanroommc:mixinextras-common:0.5.5")
+
+    annotationProcessor("org.ow2.asm:asm-debug-all:5.2")
+    annotationProcessor("com.google.guava:guava:32.1.2-jre")
+    annotationProcessor("com.google.code.gson:gson:2.8.9")
+    annotationProcessor(mixinBooter) {
+        transitive = false
+    }
+    annotationProcessor("com.cleanroommc:cleanmix:0.7.2")
+    annotationProcessor("com.cleanroommc:mixinextras-common:0.5.5")
+
+    // Compile-only mod dependencies for Supersymmetry 1.12.2 compatibility hooks
+    def localModsDir = project.findProperty("susy_mods_dir")
+    if (localModsDir) {
+        compileOnly(files(
+            "${localModsDir}/CodeChickenLib-1.12.2-3.2.3.358-universal.jar",
+            "${localModsDir}/chibi-5.34.jar",
+            "${localModsDir}/Fluidlogged-API-v3.3.3-mc1.12.2.jar",
+            "${localModsDir}/Susy-Core-0.2.9.jar"
+        ))
+    } else {
+        compileOnly("curse.maven:codechicken-lib-1-8-242818:2779848")
+        compileOnly("curse.maven:chibi-460609:8957115")
+        compileOnly("curse.maven:fluidlogged-api-485654:8445863")
+        compileOnly("curse.maven:susycore-846224:9805086")
+    }
+}
+
+jar {
+    manifest {
+        attributes(
+            "FMLCorePlugin": "me.jellysquid.mods.sodium.client.SodiumMixinTweaker",
+            "FMLCorePluginContainsFMLMod": "true",
+            "ForceLoadAsMod": "true",
+            "FMLAT": "vintagium_at.cfg"
+        )
+    }
+}
+
+def rfgTransformedAttr = Attribute.of("rfgDeobfuscatorTransformed", Boolean)
+
+configurations {
+    devJar {
+        canBeConsumed = true
+        canBeResolved = false
+        attributes {
+            attribute(rfgTransformedAttr, Boolean.TRUE)
+        }
+    }
+}
+
+artifacts {
+    devJar(jar)
+}
+
+processResources {
+    inputs.property("version", project.angelica_version)
+    filesMatching("mcmod.info") { fcd ->
+        fcd.expand(
+            'mod_id': 'vintagium',
+            'mod_name': 'Vintagium (Angelica Terrain)',
+            'mod_version': project.angelica_version,
+            'mod_description': 'Angelica 1.12.2 Sodium/Vintagium chunk rendering engine rebuilt for Supersymmetry (LWJGL 3.4.3 & Java 25).',
+            'minecraft_version': project.minecraft_version
+        )
+    }
+}

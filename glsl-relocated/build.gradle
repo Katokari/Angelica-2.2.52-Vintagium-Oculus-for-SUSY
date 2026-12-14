@@ -1,0 +1,45 @@
+plugins {
+    id 'java-library'
+    id 'com.github.johnrengelman.shadow'
+}
+
+java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(8))
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation(shadow("io.github.douira:glsl-transformer:1.0.1")) {
+        exclude module: "antlr4"
+    }
+    implementation shadow("org.antlr:antlr4-runtime:4.10.1")
+}
+
+shadowJar {
+    configurations = [project.configurations.shadow]
+    from jar.archiveFile
+    relocate 'org.antlr', 'oculus.org.antlr'
+    archiveClassifier.set("shadow")
+}
+
+def rfgTransformedAttr = Attribute.of("rfgDeobfuscatorTransformed", Boolean)
+
+configurations {
+    bundledJar {
+        canBeConsumed = true
+        canBeResolved = false
+        attributes {
+            attribute(rfgTransformedAttr, Boolean.TRUE)
+        }
+        extendsFrom implementation, runtimeOnly
+    }
+}
+
+artifacts {
+    bundledJar(shadowJar)
+}
